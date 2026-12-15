@@ -4,7 +4,9 @@ An asynchronous industrial gateway written in Rust for polling 1-Wire temperatur
 
 An asynchronous industrial gateway written in Rust for polling 1-Wire temperature sensors (DS18B20) via a **DS2480B** hardware bus master (*Flexible Speed* mode), publishing telemetry to **InfluxDB 1.8.10, MQTT**, serving registers over **Modbus TCP**, and providing an embedded Web UI with Server-Sent Events (SSE) and a live configuration editor.
 
- ![](file:https://user.fm/files/v2-2780cab20da1886df5732bf8b00f75b9/ds2480_data_orovider_1.png **Features**
+<img width="1392" height="708" alt="ds2480_data_orovider_1" src="https://github.com/user-attachments/assets/117c05c3-22f3-459d-911c-09f21a4d2c68" />
+
+ **Features**
 
 - **DS2480B Driver (Flexible Speed):**
   - Adapter initialization, hardware ROM search acceleration (`Search Accelerator 0xB1` / `0xA1`), and CRC8 checksum verification for both ROM addresses and Scratchpad data.
