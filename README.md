@@ -1,6 +1,6 @@
-# 1-Wire-Data-Provider
+# 1-Wire-Data-Provider on NanoPi Duo2
 An asynchronous industrial gateway written in Rust for polling 1-Wire temperature sensors DS18B20 via a DS2480B  hardware bus master
-# 1-Wire DS2480B Data Provider (`nanopi-1wire-gw`)
+# 1-Wire DS2480B Data Provider (`nanopi-1wire-gw`) (v26.11.6 for NanoPi Duo2 Armbian Linux 6.6.75-legacy-sunxi)
 
 An asynchronous industrial gateway written in Rust for polling 1-Wire temperature sensors (DS18B20) via a **DS2480B** hardware bus master (*Flexible Speed* mode), publishing telemetry to **InfluxDB 1.8.10, MQTT**, serving registers over **Modbus TCP**, and providing an embedded Web UI with Server-Sent Events (SSE) and a live configuration editor.
 
