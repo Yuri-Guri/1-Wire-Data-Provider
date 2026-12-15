@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NanoPi 1-Wire Gateway</title>
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --border:#334155; --text:#f1f5f9; --muted:#94a3b8; --accent:#38bdf8; --ok:#22c55e; --warn:#f59e0b; --crit:#ef4444; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:16px; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); max-width:1280px; margin-inline:auto; }
+  header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; border-bottom:1px solid var(--border); padding-bottom:12px; margin-bottom:14px; }
+  h1 { margin:0; font-size:1.25rem; }
+  .header-right { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; width:100%; flex:1 1 100%; }
+  .sys-pill { font-family:monospace; font-size:0.92rem; font-weight:700; color:var(--accent); background:#020617; border:1px solid var(--border); padding:4px 10px; border-radius:999px; letter-spacing:0.5px; }
+  .clock-box { font-family:monospace; font-size:0.92rem; font-weight:700; color:var(--accent); background:#020617; border:1px solid var(--border); padding:4px 10px; border-radius:999px; letter-spacing:0.5px; }
+  .badge { padding:4px 12px; border-radius:999px; font-weight:600; font-size:0.82rem; background:#334155; }
+  .badge.Online { background:rgba(34,197,94,0.2); color:var(--ok); border:1px solid var(--ok); }
+  .badge.Degraded { background:rgba(245,158,11,0.2); color:var(--warn); border:1px solid var(--warn); }
+  .badge.BusLost { background:rgba(239,68,68,0.2); color:var(--crit); border:1px solid var(--crit); }
+  .toolbar { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px; }
+  .search-box { background:#020617; border:1px solid var(--border); color:var(--text); padding:6px 10px; border-radius:6px; font-size:0.85rem; width:220px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:10px; margin-bottom:16px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:10px 12px; }
+  .sensor-name { font-size:0.85rem; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sensor-rom { font-family:monospace; font-size:0.75rem; color:var(--accent); margin:2px 0 6px; }
+  .sensor-temp { font-size:1.55rem; font-weight:700; }
+  .tbl-wrap { background:var(--card); border:1px solid var(--border); border-radius:8px; overflow-x:auto; margin-bottom:16px; }
+  table { width:100%; border-collapse:collapse; font-size:0.88rem; }
+  th, td { padding:6px 12px; text-align:left; border-bottom:1px solid var(--border); }
+  th { background:#020617; color:var(--muted); font-weight:600; font-size:0.78rem; }
+  .t-val { font-family:monospace; font-weight:700; font-size:0.98rem; text-align:right; }
+  .temp-cold { color:#60a5fa; } .temp-warm { color:#fbbf24; }
+  .section-title { font-size:0.95rem; font-weight:600; margin:0 0 8px 0; display:flex; justify-content:space-between; align-items:center; }
+  .terminal { background:#020617; border:1px solid var(--border); border-radius:8px; padding:12px; font-family:monospace; font-size:0.84rem; line-height:1.4; color:#a7f3d0; white-space:pre-wrap; max-height:240px; overflow-y:auto; margin-bottom:16px; }
+  .term-time { color:#64748b; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:16px; }
+  @media (min-width: 1120px) {
+    .stats { grid-template-columns:repeat(7, minmax(0, 1fr)); }
+    .stat-inf-card { grid-column: 6 / 7; }
+    .stat-io-card { grid-column: 7 / 8; }
+  }
+  .stat-box { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:10px; }
+  .stat-label { font-size:0.75rem; color:var(--muted); }
+  .stat-val { line-height: 1.35; font-size:1.05rem; font-weight:600; margin-top:3px; }
+  .controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:14px; }
+  button { background:#2563eb; color:#fff; border:none; border-radius:6px; padding:7px 12px; font-size:0.84rem; cursor:pointer; }
+  button:hover { background:#1d4ed8; } button.sec { background:#334155; } button.sec:hover { background:#475569; }
+  button.warn { background:#b45309; } button.warn:hover { background:#92400e; }
+  button.ok { background:#15803d; } button.ok:hover { background:#166534; }
+  input[type="password"] { background:#0f172a; border:1px solid var(--border); color:var(--text); padding:7px 10px; border-radius:6px; width:160px; }
+  .log-box { background:#020617; border:1px solid var(--border); border-radius:8px; padding:8px 12px; font-family:monospace; font-size:0.8rem; max-height:120px; overflow-y:auto; color:var(--muted); }
+  .modal-bg { display:none; position:fixed; inset:0; background:rgba(2,6,23,0.82); z-index:100; align-items:center; justify-content:center; padding:16px; }
+  .modal-bg.open { display:flex; }
+  .modal { background:var(--card); border:1px solid var(--border); border-radius:10px; width:100%; max-width:860px; max-height:92vh; display:flex; flex-direction:column; padding:14px; gap:10px; }
+  .modal-head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .modal-path { font-family:monospace; font-size:0.78rem; color:var(--accent); }
+  .cfg-area { width:100%; height:52vh; min-height:260px; background:#020617; color:#e2e8f0; border:1px solid var(--border); border-radius:6px; padding:10px; font-family:monospace; font-size:0.85rem; line-height:1.45; resize:vertical; tab-size:2; }
+  .cfg-status { font-size:0.82rem; min-height:1.2em; color:var(--muted); }
+  .modal-btns { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center; }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>1-Wire DS2480B Data Provider <span style="font-size:0.82rem;color:var(--muted)">(Flexible Speed)</span></h1>
+  <div style="font-size:0.8rem;color:var(--muted);margin-top:3px" id="port-info">Loading...</div></div>
+  <div class="header-right">
+    <span id="sys-host" class="sys-pill" title="Board hostname">Host: —</span>
+    <span id="sys-load" class="sys-pill" title="CPU Load Average (1m / 5m / 15m)">Load: —</span>
+    <span id="sys-cpu" class="sys-pill" title="SoC temperature and frequency">CPU: —</span>
+    <span id="sys-ram" class="sys-pill" title="Daemon RSS memory (Used / Total RAM)">RAM: —</span>
+    <span id="host-time" class="clock-box" title="Host time">--:--:--</span>
+    <span id="host-date" class="clock-box" title="Host date">--.--.----</span>
+    <button class="sec" id="unit-btn" onclick="toggleUnit()" style="padding:4px 10px;border-radius:999px;font-weight:700;font-size:0.82rem" title="Switch temperature unit (°C / °F)">°C</button>
+    <button class="sec" id="lang-btn" onclick="toggleLang()" style="padding:4px 10px;border-radius:999px;font-weight:700;font-size:0.82rem" title="Switch language">EN</button>
+    <span id="bus-badge" class="badge">Waiting...</span>
+  </div>
+</header>
+<div class="toolbar">
+  <div style="font-size:0.9rem;color:var(--muted)">Sensors on bus: <b id="s-count" style="color:var(--text)">0</b></div>
+  <div style="display:flex;gap:8px;align-items:center">
+    <input type="text" id="filter-in" class="search-box" placeholder="Filter by name or ROM...">
+    <button class="sec" onclick="toggleView()" id="view-btn">View: Auto</button>
+  </div>
+</div>
+<div id="sensors-container"></div>
+<div class="section-title"><span>DigiTemp Format Output (Live)</span><button class="sec" style="padding:4px 10px;font-size:0.76rem" onclick="copyDT()">Copy</button></div>
+<div class="terminal" id="digitemp-out">Waiting for first poll...</div>
+<div class="stats">
+  <div class="stat-box"><div class="stat-label">Polls OK</div><div class="stat-val" id="st-polls">0</div></div>
+  <div class="stat-box"><div class="stat-label">CRC8 Errors</div><div class="stat-val" id="st-crc">0</div></div>
+  <div class="stat-box"><div class="stat-label">I/O Errors</div><div class="stat-val" id="st-io-err">0</div></div>
+  <div class="stat-box"><div class="stat-label">Missing Sensors</div><div class="stat-val" id="st-miss">0</div></div>
+  <div class="stat-box"><div class="stat-label">UART Latency</div><div class="stat-val" id="st-lat">—</div></div>
+  <div class="stat-box"><div class="stat-label">InfluxDB Buffer</div><div class="stat-val" id="st-ring">0 / 0</div></div>
+  <div class="stat-box"><div class="stat-label">Buffer Dropped</div><div class="stat-val" id="st-drop">0</div></div>
+  <div class="stat-box stat-inf-card"><div class="stat-label">InfluxDB</div><div class="stat-val" id="st-inf" style="font-size:0.84rem">—</div></div>
+  <div class="stat-box stat-io-card"><div class="stat-label">MQTT / Modbus</div><div class="stat-val" id="st-io" style="font-size:0.84rem">—</div></div>
+</div>
+<div class="controls">
+  <input type="password" id="api-key" placeholder="X-Api-Key">
+  <button onclick="sendCmd('/api/cmd/poll')">Poll Now</button>
+  <button class="warn" onclick="sendCmd('/api/cmd/reset_bus')">Reset DS2480B</button>
+  <button class="sec" onclick="sendCmd('/api/storage/flush')">Flush Influx Buffer</button>
+  <button class="sec" onclick="sendCmd('/api/health/reset')">Reset Counters</button>
+  <button class="sec" onclick="openCfg()">Edit config.toml</button>
+</div>
+<div class="log-box" id="event-log"></div>
+
+<div class="modal-bg" id="cfg-modal" onclick="if(event.target===this)closeCfg()">
+  <div class="modal">
+    <div class="modal-head">
+      <div><b>Configuration Editor</b> <span class="modal-path" id="cfg-path"></span></div>
+      <button class="sec" style="padding:4px 10px" onclick="closeCfg()">✕</button>
+    </div>
+    <textarea id="cfg-text" class="cfg-area" spellcheck="false"></textarea>
+    <div class="cfg-status" id="cfg-status"></div>
+    <div class="modal-btns">
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <button class="ok" onclick="saveCfg(true)">Save & Restart</button>
+        <button onclick="saveCfg(false)">Save Only</button>
+        <button class="warn" onclick="restartOnly()">Restart</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <button class="sec" onclick="appendNewRoms()" title="Append unnamed sensors from bus">+ New ROMs</button>
+        <button class="sec" id="cfg-bak-btn" onclick="restoreBak()">Restore .bak</button>
+        <button class="sec" onclick="closeCfg()">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+let lastTelemetry = null;
+let tempUnit = localStorage.getItem('ow_unit') || 'C';
+function fmtTemp(c) {
+  const val = tempUnit === 'F' ? (Number(c) * 9 / 5 + 32) : Number(c);
+  return val.toFixed(2);
+}
+function updateUnitBtn() {
+  const b = document.getElementById('unit-btn');
+  if (b) b.textContent = tempUnit === 'F' ? '°F' : '°C';
+}
+function toggleUnit() {
+  tempUnit = tempUnit === 'C' ? 'F' : 'C';
+  localStorage.setItem('ow_unit', tempUnit);
+  updateUnitBtn();
+  if (lastTelemetry) render(lastTelemetry);
+  health();
+}
+
+
+let uiLang = localStorage.getItem('ow_lang') || 'en';
+const DICT_RU = {
+  'Sensors on bus:': 'Датчиков на шине:',
+  'DigiTemp Format Output (Live)': 'Вывод в формате DigiTemp (Live)',
+  'Copy': 'Копировать',
+  'Polls OK': 'Успешных циклов',
+  'CRC8 Errors': 'Ошибок CRC8',
+  'I/O Errors': 'Ошибок I/O',
+  'Missing Sensors': 'Пропало датчиков',
+  'UART Latency': 'Цикл UART',
+  'InfluxDB Buffer': 'Буфер InfluxDB',
+  'Buffer Dropped': 'Потери буфера',
+  'Poll Now': 'Опросить сейчас',
+  'Reset DS2480B': 'Сбросить DS2480B',
+  'Flush Influx Buffer': 'Сбросить буфер Influx',
+  'Reset Counters': 'Сбросить счётчики',
+  'Edit config.toml': 'Редактор config.toml',
+  'Configuration Editor': 'Редактор конфигурации',
+  'Save & Restart': 'Сохранить и перезапустить',
+  'Save Only': 'Сохранить без перезапуска',
+  'Restart': 'Перезапустить',
+  '+ New ROMs': '+ Новые ROM',
+  'Restore .bak': 'Восстановить .bak',
+  'Close': 'Закрыть',
+  'Filter by name or ROM...': 'Фильтр по имени или ROM...',
+  'Waiting...': 'Ожидание...',
+  'Waiting for first poll...': 'Ожидание первого опроса...',
+  'No sensors found': 'Датчики не найдены',
+  'Name': 'Имя',
+  'Temp.': 'Темп.'
+};
+const DICT_EN = Object.fromEntries(Object.entries(DICT_RU).map(([k, v]) => [v, k]));
+
+function applyLang() {
+  const btn = document.getElementById('lang-btn');
+  if (btn) btn.textContent = uiLang.toUpperCase();
+  const dict = uiLang === 'ru' ? DICT_RU : DICT_EN;
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walker.nextNode())) {
+    const raw = node.nodeValue;
+    const trimmed = raw.trim();
+    if (trimmed && dict[trimmed]) {
+      node.nodeValue = raw.replace(trimmed, dict[trimmed]);
+    }
+  }
+  const fIn = document.getElementById('filter-in');
+  if (fIn && dict[fIn.placeholder]) fIn.placeholder = dict[fIn.placeholder];
+}
+
+function toggleLang() {
+  uiLang = uiLang === 'en' ? 'ru' : 'en';
+  localStorage.setItem('ow_lang', uiLang);
+  updateUnitBtn();
+applyLang();
+  if (typeof updateViewBtn === 'function') updateViewBtn();
+  if (lastTelemetry) render(lastTelemetry);
+}
+
+let viewMode = localStorage.getItem('ow_view') || 'auto';
+let hostOffsetMs = 0;
+let hostTzOffsetMin = null;
+
+const keyIn = document.getElementById('api-key');
+keyIn.value = localStorage.getItem('ow_key') || '';
+keyIn.onchange = () => localStorage.setItem('ow_key', keyIn.value);
+const filterIn = document.getElementById('filter-in');
+filterIn.oninput = () => { if (lastTelemetry) render(lastTelemetry); };
+
+let hostConnected = false;
+
+function updateClock() {
+  if (!hostConnected) {
+    document.getElementById('host-time').textContent = '--:--:--';
+    document.getElementById('host-date').textContent = '--.--.----';
+    return;
+  }
+  const nowMs = Date.now() + hostOffsetMs;
+  let dd, mo, yyyy, hh, mm, ss;
+  if (hostTzOffsetMin !== null) {
+    const d = new Date(nowMs + hostTzOffsetMin * 60000);
+    dd   = String(d.getUTCDate()).padStart(2, '0');
+    mo   = String(d.getUTCMonth() + 1).padStart(2, '0');
+    yyyy = d.getUTCFullYear();
+    hh   = String(d.getUTCHours()).padStart(2, '0');
+    mm   = String(d.getUTCMinutes()).padStart(2, '0');
+    ss   = String(d.getUTCSeconds()).padStart(2, '0');
+  } else {
+    const d = new Date(nowMs);
+    dd   = String(d.getDate()).padStart(2, '0');
+    mo   = String(d.getMonth() + 1).padStart(2, '0');
+    yyyy = d.getFullYear();
+    hh   = String(d.getHours()).padStart(2, '0');
+    mm   = String(d.getMinutes()).padStart(2, '0');
+    ss   = String(d.getSeconds()).padStart(2, '0');
+  }
+  document.getElementById('host-time').textContent = `${hh}:${mm}:${ss}`;
+  document.getElementById('host-date').textContent = `${dd}.${mo}.${yyyy}`;
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+function updateViewBtn() {
+  const map = uiLang === 'ru' ? { auto: 'Вид: Авто (>8 таблица)', grid: 'Вид: Карточки', table: 'Вид: Таблица' } : { auto: 'View: Auto (>8 table)', grid: 'View: Cards', table: 'View: Table' };
+  document.getElementById('view-btn').textContent = map[viewMode];
+}
+updateViewBtn();
+
+function toggleView() {
+  viewMode = viewMode === 'auto' ? 'table' : (viewMode === 'table' ? 'grid' : 'auto');
+  localStorage.setItem('ow_view', viewMode);
+  updateViewBtn();
+  if (lastTelemetry) render(lastTelemetry);
+}
+
+function fmtTime(ns) { return (ns ? new Date(Number(BigInt(ns)/1000000n)) : new Date()).toTimeString().split(' ')[0]; }
+
+function esc(s) {
+  const d = document.createElement('div'); d.textContent = String(s); return d.innerHTML;
+}
+
+function render(t) {
+  lastTelemetry = t;
+  const b = document.getElementById('bus-badge'); b.textContent = t.state; b.className = 'badge ' + t.state;
+  document.getElementById('s-count').textContent = t.sensors.length;
+  const q = filterIn.value.trim().toLowerCase();
+  const indexed = t.sensors.map((s, i) => ({ ...s, idx: i }));
+  const filtered = q ? indexed.filter(s => s.name.toLowerCase().includes(q) || s.rom.toLowerCase().includes(q)) : indexed;
+  const useTable = viewMode === 'table' || (viewMode === 'auto' && t.sensors.length > 8);
+  const cont = document.getElementById('sensors-container');
+
+  if (useTable) {
+    let rows = filtered.map(s => {
+      const v = fmtTemp(s.temp_c);
+      const c = s.temp_c < 0 ? 'temp-cold' : (s.temp_c > 45 ? 'temp-warm' : '');
+      return `<tr><td style="color:var(--muted)">#${s.idx}</td><td><b>${esc(s.name)}</b></td><td style="font-family:monospace;color:var(--accent)">${esc(s.rom)}</td><td class="t-val ${c}">${v} °${tempUnit}</td></tr>`;
+    }).join('');
+    cont.innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>#</th><th>${uiLang==='ru'?'Имя':'Name'}</th><th>ROM</th><th style="text-align:right">${uiLang==='ru'?'Темп.':'Temp.'}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  } else {
+    let cards = filtered.map(s => {
+      const v = fmtTemp(s.temp_c);
+      const c = s.temp_c < 0 ? 'temp-cold' : (s.temp_c > 45 ? 'temp-warm' : '');
+      return `<div class="card"><div class="sensor-name">Sensor ${s.idx} — <b>${esc(s.name)}</b></div><div class="sensor-rom">${esc(s.rom)}</div><div class="sensor-temp ${c}">${v} °${tempUnit}</div></div>`;
+    }).join('');
+    cont.innerHTML = `<div class="grid">${cards}</div>`;
+  }
+  const lines = indexed.map(s => `Sensor ${s.idx} (${esc(s.rom)}): ${fmtTemp(s.temp_c)} ${tempUnit}`);
+  const ts = fmtTime(t.timestamp_ns), term = document.getElementById('digitemp-out');
+  term.innerHTML = (lines.length ? lines.join('\n') : 'No sensors found') + `\n<span class="term-time">${ts}</span>`;
+}
+
+function log(lvl, msg) {
+  const box = document.getElementById('event-log'), d = document.createElement('div');
+  d.textContent = `[${fmtTime()}] [${lvl}] ${msg}`; box.prepend(d);
+  if (box.children.length > 40) box.lastChild.remove();
+}
+async function health() {
+  try {
+    const t0 = Date.now();
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), 2500);
+    const resp = await fetch('/api/health', { cache: 'no-store', signal: ctrl.signal });
+    clearTimeout(tid);
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const h = await resp.json();
+    hostConnected = true;
+    if (h.server_time_ms) {
+      const rtt = (Date.now() - t0) / 2;
+      hostOffsetMs = (h.server_time_ms + rtt) - Date.now();
+      if (typeof h.tz_offset_min === 'number') hostTzOffsetMin = h.tz_offset_min;
+      updateClock();
+    }
+    if (h.system) {
+      if (h.system.hostname) {
+        document.getElementById('sys-host').textContent = `Host: ${h.system.hostname}`;
+      }
+      if (typeof h.system.load_1m === 'number') {
+        const lEl = document.getElementById('sys-load');
+        lEl.textContent = `Load: ${h.system.load_1m.toFixed(2)}`;
+        lEl.title = `Load Average: ${h.system.load_1m.toFixed(2)} (1m), ${(h.system.load_5m||0).toFixed(2)} (5m), ${(h.system.load_15m||0).toFixed(2)} (15m)`;
+      }
+      const tStr = typeof h.system.cpu_temp_c === 'number' ? (tempUnit === 'F' ? (h.system.cpu_temp_c * 9 / 5 + 32).toFixed(1) + '°F' : h.system.cpu_temp_c.toFixed(1) + '°C') : '—';
+      const fStr = typeof h.system.cpu_freq_mhz === 'number' ? ` (${h.system.cpu_freq_mhz} MHz)` : '';
+      const cpuEl = document.getElementById('sys-cpu');
+      cpuEl.textContent = `CPU: ${tStr}${fStr}`;
+      cpuEl.style.color = (h.system.cpu_temp_c >= 75) ? 'var(--crit)' : ((h.system.cpu_temp_c >= 65) ? 'var(--warn)' : 'var(--accent)');
+
+      const rssStr = typeof h.system.proc_rss_mb === 'number' ? h.system.proc_rss_mb.toFixed(1) + ' MB' : '—';
+      const memStr = (typeof h.system.mem_used_mb === 'number' && typeof h.system.mem_total_mb === 'number')
+        ? ` (${h.system.mem_used_mb} / ${h.system.mem_total_mb} MB)` : '';
+      document.getElementById('sys-ram').textContent = `RAM: ${rssStr}${memStr}`;
+    }
+    document.getElementById('port-info').textContent = `Port: ${h.onewire.port} | ${h.onewire.mode} | Uptime: ${h.uptime_sec}s`;
+    document.getElementById('st-polls').textContent = h.onewire.polls_ok;
+    document.getElementById('st-crc').textContent = h.onewire.crc_errors_total;
+    document.getElementById('st-io-err').textContent = h.onewire.io_errors_total;
+    document.getElementById('st-miss').textContent = h.onewire.missing_sensors_total;
+    document.getElementById('st-lat').textContent = h.onewire.last_latency_ms + ' ms';
+    document.getElementById('st-ring').textContent = `${h.storage.influx_ring_used} / ${h.storage.influx_ring_cap}`;
+    document.getElementById('st-drop').textContent = h.storage.influx_dropped_total;
+
+    const targets = h.storage.influx_targets || [];
+    const fmtInf = t => t.enabled !== true ? 'OFF' : (t.ok === true ? 'OK' : (t.ever_ok ? 'ERR' : 'WAIT'));
+    const esc = s => String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+
+    const infLines = targets.length === 0
+      ? ['OFF']
+      : targets.map(t => `${esc(t.name)}: ${esc(fmtInf(t))}`);
+    document.getElementById('st-inf').innerHTML = infLines.join('<br>');
+
+    const mqttSt = h.storage.mqtt_enabled !== true ? 'OFF' : (h.storage.mqtt_ok === true ? 'OK' : (h.storage.mqtt_ever_ok ? 'ERR' : 'WAIT'));
+    const mbPort = (h.storage.modbus_bind || '').split(':').pop();
+    const mbSt = h.storage.modbus_enabled !== true ? 'OFF' : (h.storage.modbus_ok === true ? (mbPort || 'OK') : 'ERR');
+    document.getElementById('st-io').innerHTML = `MQTT: ${esc(mqttSt)}<br>Modbus: ${esc(mbSt)}`;
+  } catch(e) {
+    hostConnected = false;
+    updateClock();
+    const b = document.getElementById('bus-badge');
+    if (b) { b.textContent = 'Offline'; b.className = 'badge BusLost'; }
+    document.getElementById('sys-cpu').textContent = 'CPU: —';
+    document.getElementById('sys-ram').textContent = 'RAM: —';
+    document.getElementById('sys-load').textContent = 'Load: —';
+  }
+}
+async function sendCmd(u) {
+  const d = await (await fetch(u, { method:'POST', headers:{'X-Api-Key':keyIn.value} })).json();
+  log(d.ok?'CMD':'ERR', d.message); setTimeout(health, 400);
+}
+function setCfgStatus(msg, isErr) {
+  const el = document.getElementById('cfg-status');
+  el.style.color = isErr ? 'var(--crit)' : 'var(--ok)';
+  el.textContent = msg;
+}
+async function openCfg() {
+  try {
+    const r = await fetch('/api/config', { headers:{'X-Api-Key':keyIn.value} });
+    const d = await r.json();
+    if (!d.ok) { log('ERR', d.message || 'Access denied to config.toml'); return; }
+    document.getElementById('cfg-path').textContent = d.path || '';
+    document.getElementById('cfg-text').value = d.content || '';
+    document.getElementById('cfg-bak-btn').disabled = !d.has_bak;
+    setCfgStatus('Loaded. TOML syntax is validated before saving.', false);
+    document.getElementById('cfg-modal').classList.add('open');
+  } catch(e) { log('ERR', 'Failed to load config.toml'); }
+}
+function closeCfg() { document.getElementById('cfg-modal').classList.remove('open'); }
+function waitAndReload() {
+  setTimeout(() => {
+    const t = setInterval(async () => {
+      try {
+        const r = await fetch('/api/health', { cache: 'no-store' });
+        if (r.ok) { clearInterval(t); location.reload(); }
+      } catch(e) {}
+    }, 500);
+  }, 1500);
+}
+async function saveCfg(restart) {
+  const content = document.getElementById('cfg-text').value;
+  try {
+    const r = await fetch('/api/config', {
+      method:'POST',
+      headers:{'Content-Type':'application/json', 'X-Api-Key':keyIn.value},
+      body: JSON.stringify({ content, restart })
+    });
+    const d = await r.json();
+    setCfgStatus(d.message, !d.ok);
+    log(d.ok ? 'CMD' : 'ERR', d.message);
+    if (d.ok) {
+      document.getElementById('cfg-bak-btn').disabled = false;
+      if (restart) waitAndReload();
+    }
+  } catch(e) { setCfgStatus('Network error while saving', true); }
+}
+async function restartOnly() {
+  await sendCmd('/api/cmd/restart');
+  setCfgStatus('Restarting gateway...', false);
+  waitAndReload();
+}
+async function restoreBak() {
+  try {
+    const r = await fetch('/api/config/restore', { method:'POST', headers:{'X-Api-Key':keyIn.value} });
+    const d = await r.json();
+    if (d.ok) document.getElementById('cfg-text').value = d.content;
+    setCfgStatus(d.message, !d.ok);
+  } catch(e) { setCfgStatus('Failed to restore .bak', true); }
+}
+function appendNewRoms() {
+  if (!lastTelemetry || !lastTelemetry.sensors.length) { setCfgStatus('No active sensors on the bus', true); return; }
+  const ta = document.getElementById('cfg-text');
+  const txt = ta.value;
+  const missing = lastTelemetry.sensors.filter(s => !txt.toUpperCase().includes(s.rom.toUpperCase()));
+  if (!missing.length) { setCfgStatus('All bus sensors are already present in config', false); return; }
+  const nums = [...txt.matchAll(/"sensor_(\d+)"/g)].map(m => Number(m[1]));
+  let nextIdx = nums.length ? Math.max(...nums) + 1 : 1;
+  const add = missing.map(s => `"${s.rom}" = "sensor_${nextIdx++}"`).join('\n');
+  const secRe = /^\[sensor_names\]\s*$/m;
+  if (secRe.test(txt)) {
+    ta.value = txt.replace(secRe, `[sensor_names]\n${add}`);
+  } else {
+    ta.value = txt.trimEnd() + `\n\n[sensor_names]\n${add}\n`;
+  }
+  setCfgStatus(`Added sensors: ${missing.length} (do not forget to save)`, false);
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCfg(); });
+function copyDT() {
+  const txt = document.getElementById("digitemp-out").innerText;
+  const ta = document.createElement("textarea");
+  ta.value = txt;
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand("copy");
+  document.body.removeChild(ta);
+  log("INFO", "Copied to clipboard");
+}
+fetch('/api/status').then(r=>r.json()).then(d=>{ if(d.ok && d.telemetry) render(d.telemetry); });
+health();
+setInterval(health, 5000);
+new EventSource('/api/events').onmessage = e => {
+  const ev = JSON.parse(e.data);
+  if (ev.type === 'Telemetry') {
+    render(ev.data);
+  } else if (ev.type === 'Alert') {
+    log(ev.data.level, ev.data.message);
+  } else if (ev.type === 'Lagged') {
+    log('WARN', `SSE events lagged/skipped: ${ev.data.skipped}`);
+    fetch('/api/status').then(r => r.json()).then(d => {
+      if (d.ok && d.telemetry) render(d.telemetry);
+    });
+  }
+};
+applyLang();
+</script>
+</body>
+</html>

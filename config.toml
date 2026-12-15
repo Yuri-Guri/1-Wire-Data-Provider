@@ -1,0 +1,56 @@
+[onewire]
+port = "/dev/ttyS1"
+baud_rate = 9600
+timeout_ms = 600
+poll_interval_ms = 10000
+max_sensors = 32
+comm_lost_threshold = 3
+
+# Локальная база InfluxDB 1.8
+[[influxdb]]
+name = "local"
+enabled = false
+url = "http://127.0.0.1:8086"
+database = "sensors_db"
+measurement = "temperature"
+username = ""
+password = ""
+ring_capacity = 2000
+flush_interval_sec = 45
+
+# Удалённая база InfluxDB 1.8 (включите enabled = true при необходимости)
+[[influxdb]]
+name = "remote"
+enabled = false
+url = "http://192.168.1.50:8086"
+database = "sensors_db"
+measurement = "temperature"
+username = ""
+password = ""
+ring_capacity = 5000
+flush_interval_sec = 60
+
+[mqtt]
+enabled = false
+broker_host = "127.0.0.1"
+broker_port = 1883
+username = ""
+password = ""
+client_id = "nanopi-1wire-gw"
+topic_prefix = "sbc/1wire"
+
+[modbus]
+enabled = true
+bind = "0.0.0.0:502"
+unit_id = 1
+
+[web]
+bind = "0.0.0.0:8124"
+# Укажите ключ для защиты POST-команд (/api/cmd/*, /api/health/reset, /api/storage/flush)
+api_key = ""
+
+[sensor_names]
+"28910649F6BC3C79" = "1_sensor_test"
+#"28F4764592070295" = "2_sensor"
+#"28CD6C3F0D000039" = "3_sensor"
+#"282F9A3F0D000044" = "4_sensor"
