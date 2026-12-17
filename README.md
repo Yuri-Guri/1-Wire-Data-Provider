@@ -235,18 +235,38 @@ Example unit file `/etc/systemd/system/nanopi-1wire-gw.service`:
 
 ```ini
 [Unit]
-Description=1-Wire Gateway (DS2480B -> InfluxDB / MQTT / Modbus / Web)
-After=network.target
+Description=1-Wire DS2480B Gateway
+# Wait for full network initialization, not just the network stack startup
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=30
+StartLimitBurst=5
 
 [Service]
 Type=simple
+User=armbian
+Group=dialout
 WorkingDirectory=/opt/nanopi-1wire-gw
-ExecStart=/opt/nanopi-1wire-gw/nanopi-1wire-gw /opt/nanopi-1wire-gw/config.toml
-Restart=always
-RestartSec=2
-SupplementaryGroups=dialout
-# Allow binding to privileged Modbus TCP port 502 without running as root:
+ExecStart=/opt/nanopi-1wire-gw/nanopi-1wire-gw
+
+# Allow binding to port 502 directly via systemd (persists across binary updates)
 AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+
+# Limit log level to avoid filling up zram on NanoPi
+Environment="RUST_LOG=warn"
+# Increase scheduler priority for stable UART and Modbus timings
+Nice=-5
+
+# Protection against infinite restart loops (max 5 attempts within 30 seconds)
+Restart=always
+RestartSec=3
+
+# Strict filesystem isolation: read-only everywhere except the working directory
+ProtectSystem=strict
+ReadWritePaths=/opt/nanopi-1wire-gw
+ProtectHome=true
+NoNewPrivileges=true
 
 [Install]
 WantedBy=multi-user.target
